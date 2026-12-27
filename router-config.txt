@@ -1,0 +1,86 @@
+! Cisco 1841 with an HWIC-4ESW switch module
+! Replace the <...> placeholders with your own passwords (10+ characters)
+
+enable
+configure terminal
+hostname LAB-GW
+no ip domain-lookup
+end
+
+! --- VLANs ---
+vlan database
+vlan 50 name MANAGEMENT
+vlan 60 name ACCOUNTS
+vlan 70 name SALES
+vlan 80 name GUEST
+exit
+
+! --- Access ports ---
+configure terminal
+interface fa0/0/0
+switchport mode access
+switchport access vlan 50
+interface fa0/0/1
+switchport mode access
+switchport access vlan 60
+interface fa0/0/2
+switchport mode access
+switchport access vlan 70
+interface fa0/0/3
+switchport mode access
+switchport access vlan 80
+
+! --- VLAN gateways ---
+interface vlan 50
+ip address 200.100.100.33 255.255.255.224
+no shutdown
+interface vlan 60
+ip address 200.100.100.65 255.255.255.224
+no shutdown
+interface vlan 70
+ip address 200.100.100.97 255.255.255.224
+no shutdown
+interface vlan 80
+ip address 200.100.100.129 255.255.255.224
+no shutdown
+exit
+
+! --- Passwords and console ---
+security passwords min-length 10
+enable secret <ENABLE_SECRET>
+service password-encryption
+username sysadmin privilege 15 secret <ADMIN_SECRET>
+banner motd #Authorized access only. Activity is logged.#
+login block-for 120 attempts 3 within 60
+no cdp run
+line console 0
+password <CONSOLE_PASSWORD>
+login
+exec-timeout 10 0
+exit
+
+! --- SSH, management VLAN only ---
+ip domain-name lab13.local
+! enter 1024 when asked for the key size
+crypto key generate rsa
+ip ssh version 2
+access-list 10 permit 200.100.100.32 0.0.0.31
+access-list 10 deny any
+line vty 0 15
+login local
+transport input ssh
+access-class 10 in
+exec-timeout 10 0
+exit
+
+! --- Port security and unused ports ---
+interface range fa0/0/0 - 3
+switchport port-security
+switchport port-security mac-address sticky
+switchport port-security violation restrict
+exit
+interface range fa0/0 - 1
+shutdown
+end
+
+copy running-config startup-config
